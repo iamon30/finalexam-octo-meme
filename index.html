@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FINAL EXAMINATION</title>
+<style>
+:root{--p:#1f4fd8;--t:#1b2433;--m:#5b6678;--b:#d9dfeb;--bg:#f1f4fa}
+*{box-sizing:border-box}body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--t)}
+.wrap{max-width:820px;margin:0 auto;padding:18px}
+.card{background:#fff;border:1px solid var(--b);border-radius:12px;padding:20px;margin-bottom:14px}
+h1{margin:0 0 4px;font-size:24px}h2{margin:0 0 10px;font-size:18px}.sub{color:var(--m);font-size:14px}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+input,select{width:100%;padding:10px;border:1px solid var(--b);border-radius:8px;font-size:15px}
+.row{display:grid;grid-template-columns:2fr 2fr 1fr;gap:10px}@media(max-width:600px){.row{grid-template-columns:1fr}}
+button{background:var(--p);color:#fff;border:0;border-radius:8px;padding:11px 18px;font-size:15px;cursor:pointer;margin-top:14px}
+button.g{background:#e7ebf5;color:var(--t)}
+.err{color:#b3261e;font-size:13px;margin-top:8px}
+.warn{background:#fff4c2;border:2px dashed #d4a000;padding:10px;border-radius:8px;font-size:13px;margin-bottom:12px}
+.q{padding:14px 0;border-bottom:1px solid var(--b)}.q:last-child{border:0}
+.q p{margin:0 0 8px;font-weight:600}.q label{font-weight:400;font-size:15px;display:flex;gap:8px;align-items:flex-start;margin:4px 0;padding:6px 8px;border-radius:8px;cursor:pointer}
+.q label:hover{background:#eef2fc}.q input{width:auto;margin-top:3px}
+.bar{position:sticky;top:0;z-index:20;background:#fff;border:1px solid var(--b);border-radius:12px;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.big{font-size:54px;font-weight:800;color:var(--p)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid var(--b);padding:6px;text-align:left}
+.scroll{overflow-x:auto}
+.wm{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
+.wm span{position:absolute;font:800 54px Arial;color:rgba(31,79,216,.08);transform:rotate(-30deg);white-space:nowrap;user-select:none}
+.hide{display:none}
+</style></head><body>
+<div class="wm" id="wm"></div>
+<div class="wrap">
+
+<!-- ================= LOGIN ================= -->
+<div id="login" class="card">
+  <h1>FINAL EXAMINATION</h1>
+  <div class="sub" id="subj"></div>
+  <div class="warn hide" id="urlwarn">⚠ Google Sheet link not set yet. Open this file and paste your Apps Script URL in <b>CONFIG → SHEET_URL</b>.</div>
+  <div class="row">
+    <div><label>Last Name</label><input id="ln" autocomplete="off"></div>
+    <div><label>First Name</label><input id="fn" autocomplete="off"></div>
+    <div><label>M.I.</label><input id="mi" maxlength="2" autocomplete="off"></div>
+  </div>
+  <label>Section</label>
+  <select id="sec"><option value="">▼ Select section</option><option>1A</option></select>
+  <label>Email Address</label><input id="em" type="email" autocomplete="off" placeholder="name@gmail.com">
+  <div class="err" id="lerr"></div>
+  <div class="sub" style="margin-top:10px">⚠ Rules: the exam closes and is submitted automatically if you open another tab or window. Time limit: <b id="mins"></b> minutes. Items are shuffled per student. You may retake the exam; every try is recorded as an attempt.</div>
+  <button onclick="startExam()">Start Examination</button>
+  <button class="g" onclick="showReview()">View Answer Key</button> <button class="g" onclick="showAdminLogin()">Admin</button>
+</div>
+
+<!-- ================= EXAM ================= -->
+<div id="exam" class="hide">
+  <div class="bar"><div><b id="who"></b><div class="sub" id="prog"></div></div><div style="font-size:22px;font-weight:700" id="timer"></div></div>
+  <div class="card" id="qs"></div>
+  <button onclick="if(confirm('Submit your answers now?'))finish('Submitted')">Submit Exam</button>
+</div>
+
+<!-- ================= RESULT ================= -->
+<div id="result" class="card hide" style="text-align:center">
+  <h1>Examination Completed</h1><div class="sub" id="rwho"></div>
+  <div class="big" id="rscore"></div><div id="rpct"></div>
+  <p class="sub" id="rstat"></p><p><b>Time stamp:</b> <span id="rts"></span></p>
+  <div class="sub" id="rsave"></div>
+  <img id="rimg" alt="Result" style="max-width:100%;border:1px solid var(--b);border-radius:8px;margin-top:10px"><br>
+  <button onclick="dl()">⬇ Download result picture</button> <button class="g" onclick="location.reload()">Retake exam</button>
+</div>
+
+<!-- ================= ANSWER KEY (opens 3 days after taking) ================= -->
+<div id="review" class="card hide">
+  <h2>My Answer Key</h2>
+  <div class="sub">The answer key of each attempt opens <b>3 days after you took the exam</b>.</div>
+  <label>Email Address</label><input id="rem" type="email" autocomplete="off">
+  <label>Last Name</label><input id="rln" autocomplete="off">
+  <div class="err" id="rerr"></div>
+  <button onclick="loadReview()">Check</button> <button class="g" onclick="location.reload()">Back</button>
+  <div id="rout" style="margin-top:12px"></div>
+</div>
+
+<!-- ================= ADMIN ================= -->
+<div id="adminLogin" class="card hide">
+  <h2>Admin Login</h2><label>Password</label><input id="apw" type="password">
+  <div class="err" id="aerr"></div>
+  <button onclick="adminEnter()">Enter</button><button class="g" onclick="location.reload()">Back</button>
+</div>
+<div id="admin" class="hide">
+  <div class="card"><h2>Admin Panel – Student Scores</h2>
+    <select id="afilter" onchange="drawAdmin()" style="max-width:200px"><option value="">All sections</option><option>1A</option></select>
+    <button class="g" onclick="loadAdmin()">Refresh</button><button class="g" onclick="location.reload()">Logout</button>
+    <div class="sub" id="acount" style="margin-top:8px"></div>
+    <div class="scroll"><table id="atable"></table></div></div>
+  <div class="card"><h2>Answer Key</h2><div id="akey" class="sub"></div></div>
+</div>
+</div>
+
+<script>
+/* =====================================================================
+   ★★★ CONFIG — PASTE YOUR GOOGLE SHEET (APPS SCRIPT) LINK HERE ★★★
+   Replace the text between the quotes on the SHEET_URL line below with
+   your deployed Apps Script Web App URL (ends with /exec)
+   ===================================================================== */
+const CONFIG = {
+  SHEET_URL: "https://script.google.com/macros/s/AKfycbydBa6eZqLNt4ZEjCbnm848e_RJLtxOj_JS1NIVhy0ghRzYTpwFHJvuedXkDX5YnQVJ/exec",   // <<<<<< YOUR SHEET LINK
+  ADMIN_PASSWORD: "RDDE_2026",
+  EXAM_ID: "Lathe 1A",          // keeps this exam in its own sheet tabs (same Apps Script URL)
+  SUBJECT: "Lathe Operations and Processes – Final Examination",
+  MINUTES: 90
+};
+
+/* =====================================================================
+   QUESTION BANK — 50 Lathe Operations and Processes items (a: 0=A,1=B,2=C,3=D).
+   Format: {q:"question", c:["A","B","C","D"], a:indexOfCorrectChoice(0-3)}
+   ===================================================================== */
+const QUESTIONS = [
+ {"q": "What is the effect of setting the cutting tool above the center height of the workpiece during parallel turning?", "c": ["The tool cuts deeper and produces a better finish", "The workpiece diameter becomes smaller at the center", "The tool automatically centers itself on the workpiece", "The effective clearance angle is reduced and the tool heel rubs against the work"], "a": 3},
+ {"q": "Why should the cutting tool overhang from the tool post be kept as short as practicable?", "c": ["To allow the tool to flex and absorb vibration", "To maximize rigidity and reduce chatter and tool deflection", "To increase the spindle speed that can be used", "To make the tool post easier to rotate"], "a": 1},
+ {"q": "Which method is commonly used to check if the cutting tool tip is on center height?", "c": ["Measuring the tool shank with a vernier caliper", "Checking the chuck jaws with a dial indicator", "Comparing the tool tip with the point of the tailstock dead center", "Aligning the tool tip with the lead screw"], "a": 2},
+ {"q": "Which combination of settings is characteristic of rough turning?", "c": ["Heavy depth of cut and coarse feed, leaving a small allowance for finishing", "Light depth of cut, fine feed, and high spindle speed", "Deep cut with no allowance left for finishing", "Light depth of cut with the finest possible feed"], "a": 0},
+ {"q": "What is the main purpose of finish turning?", "c": ["To remove the greatest amount of stock in the shortest time", "To harden the surface of the workpiece", "To produce the final dimension and a smooth surface finish", "To reduce the spindle speed of the machine"], "a": 2},
+ {"q": "Which kind of shoulder has a rounded inside corner that reduces stress concentration at the junction of two diameters?", "c": ["Square shoulder", "Filleted shoulder", "Chamfered shoulder", "Parallel shoulder"], "a": 1},
+ {"q": "Which kind of shoulder has an angled face (for example 45°) that eases assembly and removes sharp edges?", "c": ["Chamfered (bevel) shoulder", "Square shoulder", "Filleted shoulder", "Parallel shoulder"], "a": 0},
+ {"q": "To produce a square shoulder, how should the side cutting edge of the tool be set?", "c": ["Parallel to the axis of the workpiece", "At 45° to the axis of the workpiece", "Above the center line at a steep rake angle", "Perpendicular to the axis of the workpiece so it faces the shoulder squarely"], "a": 3},
+ {"q": "Using N = (CS × 1000) / (π × D), what spindle speed gives a cutting speed of 30 m/min on a 50 mm diameter workpiece?", "c": ["95 rpm", "191 rpm", "382 rpm", "600 rpm"], "a": 1},
+ {"q": "A 40 mm round bar is reduced to 36 mm diameter in two equal passes. What is the depth of cut per pass?", "c": ["0.5 mm", "1 mm", "2 mm", "4 mm"], "a": 1},
+ {"q": "Before drilling a hole on the lathe, the end of the workpiece should first be", "c": ["Knurled to improve the grip", "Threaded to guide the drill", "Faced flat and spot drilled or center drilled", "Polished with emery cloth"], "a": 2},
+ {"q": "Where is a twist drill commonly held when drilling on a lathe?", "c": ["In the tool post of the carriage", "In the compound rest", "In the lead screw nut", "In a drill chuck or taper shank fitted in the tailstock spindle"], "a": 3},
+ {"q": "How does drill diameter relate to the spindle speed used in drilling?", "c": ["Larger drills require lower rpm to maintain the proper cutting speed", "Speed is the same for all drill sizes", "Larger drills require higher rpm", "Smaller drills require lower rpm"], "a": 0},
+ {"q": "Why is peck drilling used for deep holes?", "c": ["To increase the diameter of the hole", "To clear chips and let cutting fluid reach the cutting edge", "To harden the walls of the hole", "To eliminate the need for a spot drill"], "a": 1},
+ {"q": "Which is an advantage of boring over reaming?", "c": ["It can correct the alignment and concentricity of a drilled hole", "It always cuts faster than drilling", "It uses many cutting edges at the same time", "It requires no measurement of the hole"], "a": 0},
+ {"q": "Before reaming, the hole should be drilled or bored", "c": ["Exactly to the finished size", "Slightly undersize, leaving a small allowance for the reamer", "Slightly oversize", "With a tapered profile"], "a": 1},
+ {"q": "Which is correct practice when reaming on a lathe?", "c": ["Run at twice the drilling speed without cutting fluid", "Reverse the spindle when withdrawing the reamer", "Run at lower speed than drilling, use cutting fluid, and withdraw without reversing the spindle", "Feed rapidly to remove as much stock as possible"], "a": 2},
+ {"q": "Using tap drill size = major diameter − pitch, what drill size is used before tapping an M10 × 1.5 hole?", "c": ["7.5 mm", "8.0 mm", "8.5 mm", "9.0 mm"], "a": 2},
+ {"q": "Which tap is used to cut full threads close to the bottom of a blind hole?", "c": ["Taper tap", "Plug tap", "Pipe tap", "Bottoming tap"], "a": 3},
+ {"q": "Which instrument is most suitable for accurately measuring the diameter of a finished bored hole?", "c": ["Inside micrometer or dial bore gauge", "Steel rule", "Outside micrometer", "Thread pitch gauge"], "a": 0},
+ {"q": "Which spindle speed and feed combination is recommended for knurling?", "c": ["High spindle speed with a light feed and no oil", "Maximum spindle speed with a medium feed", "Slow spindle speed with a coarse feed and cutting oil", "Slow spindle speed with no feed"], "a": 2},
+ {"q": "Which knurl pattern results from pressing a pair of right-hand and left-hand knurl wheels onto the work?", "c": ["Straight pattern", "Spiral pattern", "Concentric pattern", "Diamond pattern"], "a": 3},
+ {"q": "After knurling, what happens to the outside diameter of the workpiece?", "c": ["It decreases slightly because metal is cut away", "It increases slightly because displaced metal rises above the original surface", "It stays exactly the same", "It doubles in size"], "a": 1},
+ {"q": "Which groove is cut using a round-nosed grooving tool?", "c": ["Radius (round) groove", "Square groove", "V-groove", "Dovetail groove"], "a": 0},
+ {"q": "How is a groove wider than the grooving tool correctly cut?", "c": ["By feeding the tool along the axis with maximum carriage feed", "By making successive plunge cuts side by side and finishing the walls last", "By cutting the full width in one plunge at high speed", "By setting the tool well above center height"], "a": 1},
+ {"q": "How is a grooving tool fed into the workpiece?", "c": ["Along the workpiece axis with the carriage", "At 45° using the compound rest", "Radially, straight in with the cross slide", "With the tailstock handwheel"], "a": 2},
+ {"q": "What is a typical limitation of using a form tool with a wide cutting edge?", "c": ["It can cut only soft plastics", "It dulls after a single cut", "It cannot be reground", "The large contact area increases cutting forces and causes chatter"], "a": 3},
+ {"q": "Which of the following is NOT a method of form turning?", "c": ["Offsetting the tailstock", "Using a form tool", "Hand-feeding a radius tool with the cross slide and compound", "Using a tracing (template) attachment"], "a": 0},
+ {"q": "A form tool produces chatter marks. What is the best corrective action?", "c": ["Increase the feed to cut faster", "Remove the cutting fluid", "Set the tool well below center", "Reduce spindle speed and tool overhang, and apply cutting fluid"], "a": 3},
+ {"q": "Planning accurate form turning and correct cutting parameters to reduce rework and scrap most directly supports which SDG?", "c": ["SDG 2 (Zero Hunger)", "SDG 5 (Gender Equality)", "SDG 12 (Responsible Consumption and Production)", "SDG 14 (Life Below Water)"], "a": 2},
+ {"q": "Which self-holding standard taper is commonly used in tailstock spindles and drill shanks?", "c": ["7:24 National Standard taper", "Morse taper", "Pipe thread taper", "Metric thread taper"], "a": 1},
+ {"q": "Which standard taper is a steep, self-releasing taper commonly used for milling machine arbors and tool holders?", "c": ["Morse taper", "Jacobs taper", "7:24 National Standard taper", "Brown & Sharpe taper"], "a": 2},
+ {"q": "A workpiece has a large diameter of 2.0 in, a small diameter of 1.5 in, and a taper length of 6 in. What is the taper per foot?", "c": ["1.0 in per foot", "1.5 in per foot", "2.0 in per foot", "3.0 in per foot"], "a": 0},
+ {"q": "For a taper with D = 48 mm, d = 36 mm, and L = 60 mm, what compound rest angle (half angle) is required? Use tan α = (D − d) / 2L.", "c": ["0.10°", "5.71°", "8.53°", "11.42°"], "a": 1},
+ {"q": "Using offset = ((D − d) / 2) × (total length / taper length), what is the tailstock offset for D = 60 mm, d = 50 mm, taper length = 120 mm, and total length = 300 mm?", "c": ["5.0 mm", "10.0 mm", "12.5 mm", "25.0 mm"], "a": 2},
+ {"q": "If a taper extends the full length of the workpiece, the tailstock offset is equal to", "c": ["The full difference between the large and small diameters", "The taper length divided by the total length", "The taper per foot of the workpiece", "Half the difference between the large and small diameters"], "a": 3},
+ {"q": "Which method of taper turning is best for boring internal tapers with automatic power feed?", "c": ["Taper attachment method", "Tailstock offset method", "Compound rest method", "Hand filing method"], "a": 0},
+ {"q": "What is a limitation of the compound rest method of taper turning?", "c": ["It can cut only external tapers", "Feeding is by hand and the taper length is limited by the travel of the compound slide", "It cannot cut steep tapers", "It requires moving the tailstock off center"], "a": 1},
+ {"q": "How is the fit of a turned taper commonly checked against its mating gauge?", "c": ["By measuring the taper with a steel rule only", "By using a feeler gauge on the thread crests", "By applying marking blue on the taper and rotating it in the gauge to check the contact pattern", "By using a thread pitch gauge"], "a": 2},
+ {"q": "If the tailstock offset is greater than required, what will the turned taper be?", "c": ["Steeper (greater taper) than required", "Less steep than required", "Perfectly parallel", "Unaffected, since offset does not change the taper"], "a": 0},
+ {"q": "What is the top surface that joins the two flanks of a thread called?", "c": ["Root", "Crest", "Flank", "Lead"], "a": 1},
+ {"q": "What is the largest diameter of an external thread, measured across the crests, called?", "c": ["Minor diameter", "Pitch diameter", "Root diameter", "Major diameter"], "a": 3},
+ {"q": "What is the pitch diameter of a thread?", "c": ["The diameter measured across the crests", "The diameter of an imaginary cylinder where the widths of the thread and the groove are equal", "The diameter measured across the roots", "The distance the thread advances in one revolution"], "a": 1},
+ {"q": "Which thread form has a 55° included angle with rounded crests and roots?", "c": ["ISO metric", "Acme", "Whitworth", "Square"], "a": 2},
+ {"q": "Which thread form has a 29° included angle and is commonly used for lead screws?", "c": ["Acme", "Unified", "Whitworth", "ISO metric"], "a": 0},
+ {"q": "Using depth = 0.6134 × pitch, what is the theoretical depth of an external metric thread with a pitch of 1.25 mm?", "c": ["0.6134 mm", "0.7668 mm", "0.8000 mm", "1.2500 mm"], "a": 1},
+ {"q": "Using depth = 0.6134 × pitch, what is the approximate minor diameter of an external M12 × 1.75 thread?", "c": ["8.50 mm", "9.85 mm", "10.25 mm", "10.50 mm"], "a": 1},
+ {"q": "Which device is used to set a 60° threading tool square to the workpiece?", "c": ["Vernier protractor", "Feeler gauge", "Dial test indicator", "Center gauge"], "a": 3},
+ {"q": "In the compound slide method of cutting a double-start thread, how is the second thread started after the first is completed?", "c": ["By reversing the lathe spindle", "By doubling the depth of cut", "By changing to a coarser threading tool", "By advancing the threading tool one pitch along the thread axis with the compound slide"], "a": 3},
+ {"q": "What is the lead of a double-start thread with a pitch of 2.5 mm?", "c": ["1.25 mm", "2.5 mm", "5.0 mm", "7.5 mm"], "a": 2}
+];
+
+/* ---------------- helpers ---------------- */
+const $=id=>document.getElementById(id);
+const show=id=>["login","exam","result","adminLogin","admin","review"].forEach(x=>$(x).classList.toggle("hide",x!==id));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const stamp=()=>new Date().toLocaleString("en-PH",{timeZone:"Asia/Manila",dateStyle:"medium",timeStyle:"medium"});
+let S=null, active=false, left=0, tick=null, paper=[];
+
+/* init */
+$("subj").textContent=CONFIG.SUBJECT; $("mins").textContent=CONFIG.MINUTES;
+if(!CONFIG.SHEET_URL) $("urlwarn").classList.remove("hide");
+(function(){let h="";for(let y=0;y<9;y++)for(let x=0;x<3;x++)h+=`<span style="top:${y*130-40}px;left:${x*400-60+(y%2)*160}px">FINAL EXAMINATION</span>`;$("wm").innerHTML=h})();
+
+/* ---------------- start ---------------- */
+function startExam(){
+  const ln=$("ln").value.trim(), fn=$("fn").value.trim(), mi=$("mi").value.trim().replace(/\./g,"").toUpperCase(),
+        sec=$("sec").value, em=$("em").value.trim().toLowerCase();
+  const err=m=>$("lerr").textContent=m;
+  if(!ln||!fn||!mi) return err("Enter your last name, first name and middle initial.");
+  if(!sec) return err("Select your section.");
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) return err("Enter a valid email address.");
+  S={ln,fn,mi,sec,em};
+  err("Checking your previous attempts…");
+  getAttempts(em).then(n=>{S.att=n+1;err("");begin()});
+}
+function getAttempts(em){
+  const loc=+(localStorage.getItem("fe_att_"+CONFIG.EXAM_ID+"_"+em)||0);
+  if(!CONFIG.SHEET_URL) return Promise.resolve(loc);
+  const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),6000);
+  return fetch(CONFIG.SHEET_URL+"?exam="+encodeURIComponent(CONFIG.EXAM_ID)+"&email="+encodeURIComponent(em),{signal:ctl.signal})
+    .then(r=>r.json()).then(d=>{clearTimeout(t);return Math.max(+d.attempts||0,loc)}).catch(()=>loc);
+}
+function begin(){
+  const {ln,fn,mi,sec}=S;
+  /* per-student shuffle of items AND choices */
+  paper=shuffle(QUESTIONS.map((q,i)=>{
+    const opts=shuffle(q.c.map((t,k)=>({t,ok:k===q.a})));
+    return {q:q.q,opts,n:i+1};
+  }));
+  const L="ABCD";
+  $("qs").innerHTML=paper.map((p,i)=>`<div class="q"><p>${i+1}. ${p.q}</p>`+
+    p.opts.map((o,k)=>`<label><input type="radio" name="q${i}" value="${k}" onchange="upd()"> ${L[k]}. ${o.t}</label>`).join("")+`</div>`).join("");
+  $("who").textContent=`${ln}, ${fn} ${mi}. — ${sec} — Attempt ${S.att}`;
+  left=CONFIG.MINUTES*60; active=true; show("exam"); upd(); clock();
+  tick=setInterval(()=>{left--;clock();if(left<=0)finish("Auto-submitted: time is up")},1000);
+}
+function clock(){const m=Math.floor(left/60),s=left%60;$("timer").textContent=`${m}:${String(s).padStart(2,"0")}`}
+function upd(){const n=paper.filter((_,i)=>document.querySelector(`input[name=q${i}]:checked`)).length;$("prog").textContent=`Answered ${n} of ${paper.length}`}
+
+/* ---------------- anti-cheat: leaving the tab closes the quiz ---------------- */
+document.addEventListener("visibilitychange",()=>{if(active&&document.hidden)finish("Auto-closed: student left the exam tab")});
+window.addEventListener("blur",()=>{if(active)finish("Auto-closed: student left the exam window")});
+document.addEventListener("contextmenu",e=>{if(active)e.preventDefault()});
+
+/* ---------------- finish & record ---------------- */
+function finish(status){
+  if(!active) return; active=false; clearInterval(tick);
+  let score=0, wrong=0, blank=0; const details=[];
+  paper.forEach((p,i)=>{
+    const c=document.querySelector(`input[name=q${i}]:checked`);
+    const right=p.opts.findIndex(o=>o.ok), L="ABCD";
+    let ans="(no answer)", res="Unanswered";
+    if(c){const k=+c.value; ans=L[k]+". "+p.opts[k].t; if(p.opts[k].ok){score++;res="Correct"}else{wrong++;res="Wrong"}} else blank++;
+    details.push({item:p.n,q:p.q,ans,correct:L[right]+". "+p.opts[right].t,res});
+  });
+  const total=paper.length, pct=Math.round(score/total*1000)/10, ts=stamp();
+  localStorage.setItem("fe_att_"+CONFIG.EXAM_ID+"_"+S.em,S.att);
+  const rel=new Date(Date.now()+3*864e5).toLocaleString("en-PH",{timeZone:"Asia/Manila",dateStyle:"medium",timeStyle:"short"});
+  const tsScore=`${ts} | Score: ${score}/${total} | Answer key opens: ${rel}`;
+  $("rwho").textContent=`${S.ln}, ${S.fn} ${S.mi}. — Section ${S.sec} — ${S.em} — Attempt ${S.att}`;
+  $("rscore").textContent=`${score} / ${total}`; $("rpct").textContent=`${pct}%`;
+  $("rstat").textContent=status; $("rts").textContent=tsScore;
+  show("result");
+  makeImage({score,total,pct,status,ts,rel}); dl();
+  const row={exam:CONFIG.EXAM_ID,timestamp:tsScore,lastName:S.ln,firstName:S.fn,mi:S.mi,section:S.sec,email:S.em,score,total,percent:pct,wrong,blank,status,details};
+  if(!CONFIG.SHEET_URL){$("rsave").textContent="Score not recorded: Sheet link not set.";return}
+  fetch(CONFIG.SHEET_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(row)})
+   .then(()=>$("rsave").textContent="✔ Score recorded in the Student Score Recorder.")
+   .catch(()=>$("rsave").textContent="⚠ Could not reach the recorder. Take a screenshot of this page and show your instructor.");
+}
+
+/* ---------------- result picture (auto-download) ---------------- */
+let imgURL="", imgName="Result.png";
+function makeImage(r){
+  const c=document.createElement("canvas"); c.width=1000; c.height=700; const x=c.getContext("2d");
+  x.fillStyle="#fff"; x.fillRect(0,0,1000,700);
+  x.fillStyle="#1f4fd8"; x.fillRect(0,0,1000,90);
+  x.fillStyle="#fff"; x.font="bold 34px Arial"; x.fillText("FINAL EXAMINATION – RESULT",30,57);
+  x.save(); x.translate(500,370); x.rotate(-0.45); x.textAlign="center"; x.font="bold 96px Arial";
+  x.fillStyle="rgba(31,79,216,.08)"; x.fillText("FINAL EXAMINATION",0,0); x.restore();
+  x.textAlign="left"; x.fillStyle="#1b2433";
+  const L=(t,y,f)=>{x.font=f||"26px Arial";x.fillText(t,40,y)};
+  L(CONFIG.SUBJECT,140,"bold 26px Arial");
+  L("Name: "+S.ln+", "+S.fn+" "+S.mi+".",190);
+  L("Section: "+S.sec,230);
+  L("Email: "+S.em,270);
+  L("Attempt No.: "+S.att,310,"bold 26px Arial");
+  x.fillStyle="#1f4fd8"; x.font="bold 110px Arial"; x.fillText(r.score+" / "+r.total,40,440);
+  x.font="bold 44px Arial"; x.fillText(r.pct+"%",40,495);
+  x.fillStyle="#1b2433"; L("Status: "+r.status,545,"22px Arial");
+  L("Time stamp: "+r.ts,592,"bold 24px Arial");
+  L("Score: "+r.score+"/"+r.total+"  |  Answer key opens: "+r.rel,626,"bold 22px Arial");
+  x.fillStyle="#5b6678"; x.font="18px Arial"; x.fillText("The answer key opens 3 days after taking. Keep this picture as proof of your score.",40,664);
+  imgURL=c.toDataURL("image/png");
+  imgName=("Result_"+S.ln+"_"+S.fn+"_Attempt"+S.att+".png").replace(/[^\w.\-]+/g,"_");
+  $("rimg").src=imgURL;
+}
+function dl(){
+  if(!imgURL) return;
+  const a=document.createElement("a"); a.href=imgURL; a.download=imgName;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* ---------------- answer key (after 3 days) ---------------- */
+let REV=[];
+const esc=t=>String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+function showReview(){show("review")}
+function loadReview(){
+  const em=$("rem").value.trim().toLowerCase(), ln=$("rln").value.trim(), e=$("rerr");
+  if(!em||!ln){e.textContent="Enter your email and last name.";return}
+  if(!CONFIG.SHEET_URL){e.textContent="Sheet link not set.";return}
+  e.textContent="Loading…"; $("rout").innerHTML="";
+  fetch(CONFIG.SHEET_URL+"?exam="+encodeURIComponent(CONFIG.EXAM_ID)+"&review=1&email="+encodeURIComponent(em)+"&ln="+encodeURIComponent(ln)).then(r=>r.json()).then(d=>{
+    REV=d.attempts||[]; e.textContent=REV.length?"":"No attempt found for that email and last name.";
+    $("rout").innerHTML=REV.map((a,i)=>`<div class="q"><b>Attempt ${a.attempt}</b> — Score ${a.score}/${a.total}<br><span class="sub">${esc(a.stamp)}</span><br>`+
+      (a.released?`<button onclick="keyImage(${i})">⬇ Download answer key picture</button>`+
+        a.items.map(it=>`<p style="font-weight:400;margin:10px 0 0"><b>${it.item}. ${esc(it.q)}</b><br><span style="color:${it.res==="Correct"?"#1b7a2f":it.res==="Wrong"?"#b3261e":"#9a6a00"}">Your answer: ${esc(it.ans)} (${it.res})</span><br>Correct answer: <b>${esc(it.correct)}</b></p>`).join("")
+       :`🔒 The answer key opens on <b>${esc(a.opens)}</b>.`)+`</div>`).join("");
+  }).catch(()=>e.textContent="Could not reach the recorder. Try again later.");
+}
+function wrapT(x,t,w,max){
+  const lines=[]; let cur="";
+  for(const wd of String(t).split(" ")){const tt=cur?cur+" "+wd:wd; if(x.measureText(tt).width>w&&cur){lines.push(cur);cur=wd}else cur=tt}
+  if(cur) lines.push(cur);
+  if(lines.length>max){lines.length=max;lines[max-1]=lines[max-1].slice(0,-3)+"…"}
+  return lines;
+}
+function keyImage(i){
+  const a=REV[i], c=document.createElement("canvas"); c.width=1000; let x=c.getContext("2d");
+  x.font="18px Arial";
+  const B=a.items.map(it=>({it,q:wrapT(x,it.item+". "+it.q,920,3),a:wrapT(x,"Your answer: "+it.ans+"  ["+it.res+"]",900,2),k:wrapT(x,"Correct answer: "+it.correct,900,2)}));
+  let H=330; B.forEach(b=>{b.h=(b.q.length+b.a.length+b.k.length)*25+24;H+=b.h});
+  c.height=H; x=c.getContext("2d");
+  x.fillStyle="#fff"; x.fillRect(0,0,1000,H); x.fillStyle="#1f4fd8"; x.fillRect(0,0,1000,90);
+  x.fillStyle="#fff"; x.font="bold 32px Arial"; x.fillText("FINAL EXAMINATION – ANSWER KEY",30,57);
+  x.fillStyle="#1b2433"; x.font="24px Arial";
+  x.fillText("Name: "+a.name,40,135); x.fillText("Section: "+a.section+"   |   Attempt No.: "+a.attempt,40,170);
+  x.fillText("Email: "+a.email,40,205);
+  x.fillStyle="#1f4fd8"; x.font="bold 44px Arial"; x.fillText("Score: "+a.score+" / "+a.total,40,260);
+  x.fillStyle="#1b2433"; x.font="bold 19px Arial"; let y=290;
+  wrapT(x,"Time stamp: "+a.stamp,920,2).forEach(l=>{x.fillText(l,40,y);y+=25}); y=Math.max(y,320)+10;
+  B.forEach(b=>{
+    x.fillStyle="#1b2433"; x.font="bold 18px Arial"; b.q.forEach(l=>{x.fillText(l,40,y);y+=25});
+    x.font="18px Arial"; x.fillStyle=b.it.res==="Correct"?"#1b7a2f":b.it.res==="Wrong"?"#b3261e":"#9a6a00";
+    b.a.forEach(l=>{x.fillText(l,60,y);y+=25});
+    x.fillStyle="#1b2433"; b.k.forEach(l=>{x.fillText(l,60,y);y+=25}); y+=24;
+    x.strokeStyle="#d9dfeb"; x.beginPath(); x.moveTo(40,y-30); x.lineTo(960,y-30); x.stroke();
+  });
+  const n=("AnswerKey_"+a.name+"_Attempt"+a.attempt+".png").replace(/[^\w.\-]+/g,"_");
+  const l=document.createElement("a"); l.href=c.toDataURL("image/png"); l.download=n; document.body.appendChild(l); l.click(); l.remove();
+}
+
+/* ---------------- admin ---------------- */
+let rows=[];
+function showAdminLogin(){show("adminLogin")}
+function adminEnter(){
+  if($("apw").value!==CONFIG.ADMIN_PASSWORD){$("aerr").textContent="Incorrect password.";return}
+  show("admin");
+  const L="ABCD";
+  $("akey").innerHTML=QUESTIONS.map((q,i)=>`${i+1}. ${q.q}<br><b>Answer: ${q.c[q.a]}</b><br><br>`).join("");
+  loadAdmin();
+}
+function loadAdmin(){
+  if(!CONFIG.SHEET_URL){$("acount").textContent="Sheet link not set.";return}
+  $("acount").textContent="Loading…";
+  fetch(CONFIG.SHEET_URL+"?exam="+encodeURIComponent(CONFIG.EXAM_ID)+"&pw="+encodeURIComponent(CONFIG.ADMIN_PASSWORD)).then(r=>r.json())
+   .then(d=>{rows=d.rows||[];drawAdmin()}).catch(()=>$("acount").textContent="Could not load scores. Check the Apps Script deployment.");
+}
+function drawAdmin(){
+  const f=$("afilter").value, r=rows.filter(x=>!f||String(x[4])===f);
+  $("acount").textContent=r.length+" record(s)";
+  $("atable").innerHTML="<tr><th>Time stamp</th><th>Last</th><th>First</th><th>MI</th><th>Sec</th><th>Email</th><th>Attempt</th><th>Score</th><th>Total</th><th>%</th><th>Wrong</th><th>Blank</th><th>Status</th><th>Key opens</th></tr>"+
+   r.map(x=>"<tr>"+x.slice(0,14).map(c=>`<td>${String(c).replace(/</g,"&lt;")}</td>`).join("")+"</tr>").join("");
+}
+</script></body></html>
